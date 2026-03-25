@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>ALVI BI</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700;900&display=swap');
+        
+        :root {
+            --google-blue: #1a73e8; --google-red: #ea4335; --google-yellow: #fbbc04;
+            --google-green: #34a853; --google-grey: #5f6368;
+            --bg-executive: #f8f9fa; --panel-white: #ffffff; --text-dark: #202124;
+            --shadow-google: 0 1px 2px 0 rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15);
+            --radius-xl: 24px;
+        }
+
+        * { text-transform: uppercase; box-sizing: border-box; transition: all 0.2s ease; }
+
+        body { 
+            background-color: var(--bg-executive); color: var(--text-dark); 
+            font-family: 'Inter', sans-serif; margin: 0; padding: 25px; font-size: 13px; 
+            letter-spacing: 0.5px; line-height: 1.4;
+        }
+
+        /* HEADER */
+        .header { 
+            background: var(--panel-white); padding: 25px 40px; border-radius: var(--radius-xl); 
+            margin-bottom: 25px; display:flex; justify-content:space-between; align-items:center; 
+            box-shadow: var(--shadow-google); border: 1px solid #e0e0e0;
+        }
+        .logo-box { background: #fff; border: 2px solid #eee; color: #005aa0; padding: 12px 28px; font-weight: 900; border-radius: 16px; font-size: 1.8em; }
+
+        /* FILTROS ADAPTATIVOS */
+        .master-filters { 
+            background: var(--panel-white); padding: 30px; border-radius: var(--radius-xl); 
+            margin-bottom: 25px; box-shadow: var(--shadow-google); display: grid; 
+            grid-template-columns: 220px 1fr 1fr; gap: 35px; border: 1px solid #e0e0e0;
+        }
+        .filter-group label { font-size: 0.85em; font-weight: 700; color: var(--google-grey); margin-bottom: 12px; display: block; }
+        
+        .multi-select-fluid { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); 
+            gap: 10px; background: #f1f3f4; padding: 20px; border-radius: 16px; height: auto;
+        }
+
+        .btn-update {
+            background: var(--google-blue); color: white; border: none; padding: 12px 25px; 
+            border-radius: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; 
+            gap: 10px; box-shadow: 0 2px 4px rgba(26,115,232,0.3);
+        }
+        .btn-update:hover { background: #1557b0; }
+
+        /* KPI CARDS */
+        .stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; margin-bottom: 25px; }
+        .stat-card { 
+            background: var(--panel-white); padding: 25px; border-radius: var(--radius-xl); 
+            text-align: center; box-shadow: var(--shadow-google); border: 1px solid #f1f3f4;
+            border-left: 8px solid #eee; 
+        }
+        .stat-card h4 { margin: 0; font-size: 0.75em; color: var(--google-grey); font-weight: 700; }
+        .stat-card p { font-size: 2.4em; margin: 10px 0 0 0; font-weight: 500; }
+
+        /* PANELES FLUIDOS */
+        .panel { 
+            background: var(--panel-white); border-radius: var(--radius-xl); padding: 30px; 
+            box-shadow: var(--shadow-google); border: 1px solid #f1f3f4; height: auto; 
+        }
+        .panel h3 { margin: 0 0 20px 0; font-size: 0.95em; color: var(--text-dark); font-weight: 700; border-bottom: 2px solid #f1f3f4; padding-bottom: 15px; }
+
+        .table-container { width: 100%; height: auto; overflow: visible; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.82em; table-layout: fixed; }
+        th { background: #fff; padding: 18px 12px; color: var(--google-grey); font-weight: 700; text-align: left; border-bottom: 1px solid #eee; }
+        td { padding: 15px 12px; border-bottom: 1px solid #f8f9fa; font-weight: 600; color: #3c4043; word-wrap: break-word; }
+        tr:hover { background-color: #f8f9fa; }
+
+        .col-sm { width: 70px; text-align: center; }
+        .col-md { width: 110px; text-align: center; }
+        .col-sala { width: 120px; }
+
+        .mirror-row { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; margin-bottom: 25px; align-items: start; }
+
+        #no-data-overlay { display: flex; flex-direction: column; align-items: center; justify-content: center; background: white; border-radius: 30px; padding: 120px; margin-top: 20px; box-shadow: var(--shadow-google); }
+        
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid var(--google-blue); border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .check-item { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px; border-radius: 8px; font-size: 0.9em; }
+        .btn-ui { background: #fff; color: var(--google-blue); border: 1px solid #dadce0; padding: 8px 16px; border-radius: 10px; font-size: 0.75em; cursor: pointer; font-weight: 700; margin-bottom: 15px; margin-right: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div style="display:flex; align-items:center; gap:25px;">
+        <div class="logo-box">ALVI</div>
+        <div>
+            <h1>BI EXECUTIVE DASHBOARD</h1>
+            <p>EDICIÓN FINAL TIINY V55.0 • SINCRONIZACIÓN NUBE</p>
+        </div>
+    </div>
+    <div style="display:flex; gap:15px; align-items:center;">
+        <div id="loadingIcon" class="loader"></div>
+        <button id="btnUpdate" class="btn-update" onclick="fetchDataFromDrive()">
+            <span>🔄 ACTUALIZAR DATOS</span>
+        </button>
+        <button onclick="window.print()" style="background:var(--google-grey); color:white; border:none; padding:12px 30px; border-radius:12px; cursor:pointer; font-weight:700;">PDF</button>
+    </div>
+</div>
+
+<div class="master-filters">
+    <div style="display:flex; flex-direction:column; gap:15px;">
+        <div class="filter-group"><label>INICIO</label><input type="date" id="fDesde" onchange="processData()" style="padding:12px; border-radius:12px; border:1px solid #dadce0; width:100%; font-family:'Inter';"></div>
+        <div class="filter-group"><label>TÉRMINO</label><input type="date" id="fHasta" onchange="processData()" style="padding:12px; border-radius:12px; border:1px solid #dadce0; width:100%; font-family:'Inter';"></div>
+    </div>
+    <div class="filter-group">
+        <label>ESQUEMAS OPERATIVOS (DINÁMICO)</label>
+        <div><button class="btn-ui" onclick="toggleSalas(true)">TODO</button><button class="btn-ui" onclick="toggleSalas(false)">LIMPIAR</button></div>
+        <div id="fSalaMulti" class="multi-select-fluid"></div>
+    </div>
+    <div class="filter-group">
+        <label>MOTIVOS DE RECHAZO (DINÁMICO)</label>
+        <div><button class="btn-ui" onclick="toggleMotivos(true)">TODO</button><button class="btn-ui" onclick="toggleMotivos(false)">LIMPIAR</button></div>
+        <div id="motiveCheckboxes" class="multi-select-fluid"></div>
+    </div>
+</div>
+
+<div id="no-data-overlay">
+    <div style="width: 80px; height: 80px; background: #f1f3f4; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px; margin-bottom: 20px;">💎</div>
+    <h2 style="font-weight: 400; color: #5f6368;">ALTA DISPONIBILIDAD</h2>
+    <p style="color: #9aa0a6;">SISTEMA LISTO. PRESIONA EL BOTÓN PARA CARGAR DESDE GOOGLE SHEETS.</p>
+</div>
+
+<div id="dashboard-content" style="display:none;">
+    <div class="stat-grid">
+        <div class="stat-card" id="cardBruto" style="border-left-color: var(--google-blue);"><h4>DESPACHOS</h4><p id="totalBruto" style="color:var(--google-blue)">0</p></div>
+        <div class="stat-card" id="cardOk" style="border-left-color: var(--google-green);"><h4>ENTREGAS OK</h4><p id="totalOk" style="color:var(--google-green)">0</p></div>
+        <div class="stat-card" id="cardRech" style="border-left-color: var(--google-red);"><h4>RECHAZOS</h4><p id="totalRech" style="color:var(--google-red)">0</p></div>
+        <div class="stat-card" id="cardAcida"><h4>OTEA ÁCIDA</h4><p id="oteaAcida">0%</p></div>
+        <div class="stat-card" id="cardReal"><h4>OTEA REAL</h4><p id="oteaReal">0%</p></div>
+    </div>
+
+    <div class="mirror-row">
+        <div class="panel">
+            <h3>CUMPLIMIENTO POR ESQUEMA (VERDE ARRIBA)</h3>
+            <div class="table-container"><table id="tableRank"><thead><tr><th style="width:auto">ESQUEMA</th><th class="col-sm">TOT</th><th class="col-sm">OK</th><th class="col-sm">RECH</th><th class="col-md">PERF.</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="panel">
+            <h3>DISTRIBUCIÓN DE MOTIVOS</h3>
+            <div style="height:380px;"><canvas id="chartPieMotivos"></canvas></div>
+        </div>
+    </div>
+
+    <div class="mirror-row">
+        <div class="panel">
+            <h3>ANÁLISIS CRÍTICO DE INCIDENCIAS</h3>
+            <div class="table-container">
+                <table id="tableCritico">
+                    <thead><tr><th class="col-sala">SALA</th><th>CONDUCTOR</th><th>CLIENTE</th><th>MOTIVO</th><th class="col-sm">CANT.</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="panel">
+            <h3>RANKING DE CUMPLIMIENTO (VERDE ARRIBA)</h3>
+            <div style="height:450px;"><canvas id="chartCumplimiento"></canvas></div>
+        </div>
+    </div>
+
+    <div class="mirror-row">
+        <div class="panel">
+            <h3>TIEMPO DE ESPERA PROMEDIO (VERDE ARRIBA)</h3>
+            <div class="table-container"><table id="tableAvg"><thead><tr><th style="width:auto">ESQUEMA</th><th class="col-md">PROMEDIO</th><th style="width:120px">ESTADO</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="panel">
+            <h3>TENDENCIA DE ESPERA DIARIA</h3>
+            <div style="height:320px;"><canvas id="chartLineTrend"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const FILE_ID = '1VrcKUNUPz_7vIkPrprzdnXXnsFJhwlRNmEJHPrI_xIM'; 
+
+let masterPde = [], masterRutas = [], charts = {};
+Chart.register(ChartDataLabels);
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.color = "#5f6368";
+
+async function fetchDataFromDrive() {
+    const btn = document.getElementById('btnUpdate');
+    const loader = document.getElementById('loadingIcon');
+    btn.disabled = true; loader.style.display = 'block';
+    btn.querySelector('span').innerText = '🔄 SINCRONIZANDO...';
+
+    const url = `https://docs.google.com/spreadsheets/d/${FILE_ID}/export?format=xlsx`;
+
+    try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('ERROR AL CONECTAR. VERIFICA QUE EL SHEET SEA PÚBLICO.');
+        const data = await response.arrayBuffer();
+        const wb = XLSX.read(data, { cellDates: true });
+        
+        const pdeSheetName = wb.SheetNames.find(n => n.toUpperCase().includes("PDE"));
+        if(!pdeSheetName) throw new Error("HOJA 'PDE' NO ENCONTRADA.");
+        masterPde = XLSX.utils.sheet_to_json(wb.Sheets[pdeSheetName], { defval: "" });
+        
+        const rSheetName = wb.SheetNames.find(n => n.toUpperCase().includes("RUTAS"));
+        masterRutas = rSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[rSheetName], { defval: "" }) : [];
+        
+        setupFilters();
+        processData();
+        
+        btn.querySelector('span').innerText = '✅ ÉXITO';
+        setTimeout(() => {
+            btn.querySelector('span').innerText = '🔄 ACTUALIZAR DATOS';
+            btn.disabled = false; loader.style.display = 'none';
+        }, 2000);
+    } catch (e) {
+        alert("ERROR: " + e.message);
+        btn.disabled = false; loader.style.display = 'none';
+        btn.querySelector('span').innerText = '🔄 REINTENTAR';
+    }
+}
+
+function setupFilters() {
+    const salas = [...new Set(masterPde.map(p => normalizeSala(getVal(p, "GRUPO DE FLOTA"))))].filter(s => s && s !== "S/I").sort();
+    document.getElementById("fSalaMulti").innerHTML = salas.map(s => `<label class="check-item"><input type="checkbox" name="salaOption" value="${s}" checked onchange="processData()"> <span>${s}</span></label>`).join('');
+    const motivos = [...new Set(masterPde.filter(f => getVal(f,"Estado").includes("RECHAZADA")).map(i => getVal(i,"Motivo")))].filter(m => m).sort();
+    document.getElementById("motiveCheckboxes").innerHTML = motivos.map(m => `<label class="check-item"><input type="checkbox" class="m-chk" value="${m}" checked onchange="processData()"> <span>${m}</span></label>`).join('');
+}
+
+const normalizeSala = (s) => s ? s.toString().toUpperCase().replace(/^(ALVI|ALVI-PM|PM|ALVI -|ALVI-)\s*/g, '').trim() : "S/I";
+const getVal = (obj, target) => { if(!obj) return ""; const key = Object.keys(obj).find(k => { const ck = k.toLowerCase().trim(); const ct = target.toLowerCase().trim(); if(ct === "conductor") return ck.includes("conductor") || ck.includes("chofer") || ck.includes("personal"); return ck.replace(/\s/g, '').includes(ct.replace(/\s/g, '')); }); return key ? String(obj[key]).toUpperCase() : ""; };
+const getSemaforoColor = (val) => { const r = Math.round(val); if (r >= 95) return '#34a853'; if (r >= 90) return '#fbbc04'; return '#ea4335'; };
+const getWaitColor = (s) => { if (s < 3600) return '#34a853'; if (s <= 7200) return '#fbbc04'; return '#ea4335'; };
+const toS = (v) => { if (!v) return 0; if (v instanceof Date) return v.getHours() * 3600 + v.getMinutes() * 60; if (typeof v === 'number') return Math.round(v * 86400) % 86400; let p = String(v).match(/(\d{1,2}):(\d{2})/); return p ? parseInt(p[1]) * 3600 + parseInt(p[2]) * 60 : 0; };
+const fmtW = (s) => { if(!s || s<=0) return "0M"; let h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return h>0 ? `${h}H ${m}M` : `${m}M`; };
+function toggleSalas(s) { document.querySelectorAll('input[name="salaOption"]').forEach(c => c.checked = s); processData(); }
+function toggleMotivos(s) { document.querySelectorAll('.m-chk').forEach(c => c.checked = s); processData(); }
+
+function processData() {
+    if(masterPde.length === 0) return;
+    document.getElementById("no-data-overlay").style.display = "none"; document.getElementById("dashboard-content").style.display = "block";
+    const fDVal = document.getElementById("fDesde").value, fHVal = document.getElementById("fHasta").value;
+    const fD = fDVal ? new Date(fDVal + "T00:00:00") : new Date(2000,0,1), fH = fHVal ? new Date(fHVal + "T23:59:59") : new Date(2100,0,1);
+    const selSalas = Array.from(document.querySelectorAll('input[name="salaOption"]:checked')).map(cb => cb.value);
+    const selMotivos = Array.from(document.querySelectorAll('.m-chk:checked')).map(c => c.value);
+    const baseP = masterPde.filter(d => { const fec = new Date(getVal(d, "Fecha")); const sal = normalizeSala(getVal(d, "GRUPO DE FLOTA")); return (fec >= fD && fec <= fH) && selSalas.includes(sal); });
+    const fData = baseP.filter(d => { const est = getVal(d, "Estado"); return est.includes("APROBADA") || (est.includes("RECHAZADA") && selMotivos.includes(getVal(d, "Motivo"))); });
+    const fRutas = masterRutas.filter(r => { const fec = new Date(getVal(r, "Fecha")), sal = normalizeSala(getVal(r, "Tienda") || getVal(r, "Sala")); return (fec >= fD && fec <= fH) && selSalas.includes(sal); });
+    render(baseP, fData, fRutas);
+}
+
+function render(base, fData, rutas) {
+    const ok = base.filter(f => getVal(f,"Estado").includes("APROBADA")).length;
+    const rechTotal = base.filter(f => getVal(f,"Estado").includes("RECHAZADA")).length;
+    const rechFiltrado = fData.filter(f => getVal(f,"Estado").includes("RECHAZADA")).length;
+    document.getElementById("totalBruto").innerText = fData.length; document.getElementById("totalOk").innerText = ok; document.getElementById("totalRech").innerText = rechFiltrado;
+    const oA = (ok + rechTotal) > 0 ? (ok / (ok + rechTotal) * 100) : 0;
+    const oR = (ok + rechFiltrado) > 0 ? (ok / (ok + rechFiltrado) * 100) : 0;
+    const oAC = getSemaforoColor(oA), oRC = getSemaforoColor(oR);
+    document.getElementById("oteaAcida").innerText = Math.round(oA) + "%"; document.getElementById("oteaAcida").style.color = oAC; document.getElementById("cardAcida").style.borderLeftColor = oAC;
+    document.getElementById("oteaReal").innerText = Math.round(oR) + "%"; document.getElementById("oteaReal").style.color = oRC; document.getElementById("cardReal").style.borderLeftColor = oRC;
+    
+    const grpR={}; fData.forEach(d=>{ const n = normalizeSala(getVal(d, "GRUPO DE FLOTA")); if(!grpR[n]) grpR[n]={t:0, ok:0, r:0}; grpR[n].t++; if(getVal(d,"Estado").includes("APROBADA")) grpR[n].ok++; else grpR[n].r++; });
+    const rData = Object.entries(grpR).sort((a,b) => (b[1].ok/b[1].t) - (a[1].ok/a[1].t));
+    document.querySelector("#tableRank tbody").innerHTML = rData.map(([n,v]) => { const p = Math.round(v.ok/v.t*100), c = getSemaforoColor(p); return `<tr><td>${n}</td><td class="col-sm">${v.t}</td><td class="col-sm">${v.ok}</td><td class="col-sm" style="color:#ea4335">${v.r}</td><td class="col-md" style="color:${c}">${p}%</td></tr>`; }).join('');
+    
+    const cMap={}; fData.filter(f => getVal(f,"Estado").includes("RECHAZADA")).forEach(r=>{ const s = normalizeSala(getVal(r, "GRUPO DE FLOTA")); const k = `${s}|${getVal(r,"conductor")}|${getVal(r,"Nombre Cliente")}|${getVal(r,"Motivo")}`; cMap[k]=(cMap[k]||0)+1; });
+    const cS = Object.entries(cMap).sort((a,b)=>b[1]-a[1]).slice(0,20);
+    document.querySelector("#tableCritico tbody").innerHTML = cS.map(([k,v])=>{ const [sa, co, cl, mo] = k.split('|'); return `<tr><td>${sa}</td><td>${co}</td><td>${cl}</td><td style="color:#ea4335">${mo}</td><td class="col-sm">${v}</td></tr>`; }).join('');
+    
+    let tnd={}, trend={}; rutas.forEach(r => { const n = normalizeSala(getVal(r,"Tienda") || getVal(r,"Sala")), d = toS(getVal(r,"salida1v")||getVal(r,"salida")) - toS(getVal(r,"llegada")), fec = new Date(getVal(r,"Fecha")).toLocaleDateString('es-CL'); if(d>0){ if(!tnd[n]) tnd[n]={s:0,c:0}; tnd[n].s+=d; tnd[n].c++; if(!trend[fec]) trend[fec]={s:0,c:0}; trend[fec].s+=d; trend[fec].c++; } });
+    const sAvg = Object.entries(tnd).map(([n,v]) => ({n, v: v.s/v.c})).sort((a,b)=>a.v-b.v);
+    document.querySelector("#tableAvg tbody").innerHTML = sAvg.map(o => { const color = getWaitColor(o.v), status = o.v < 3600 ? "OPTIMO" : (o.v <= 7200 ? "PRECAUCION" : "CRITICO"); return `<tr><td>${o.n}</td><td class="col-md" style="color:${color}">${fmtW(o.v)}</td><td style="color:${color}; font-weight:900;">${status}</td></tr>`; }).join('');
+    
+    updateCharts(fData.filter(f => getVal(f,"Estado").includes("RECHAZADA")), rData, trend);
+}
+
+function updateCharts(rech, rData, trend) {
+    Object.values(charts).forEach(c => c.destroy());
+    const motCnt = {}; rech.forEach(r => { let m = getVal(r, "Motivo"); motCnt[m] = (motCnt[m]||0)+1; });
+    charts.pie = new Chart(document.getElementById('chartPieMotivos'), { type: 'doughnut', data: { labels: Object.keys(motCnt), datasets: [{ data: Object.values(motCnt), backgroundColor: ['#4285f4','#ea4335','#fbbc04','#34a853','#5f6368'], borderWidth: 0 }] }, options: { cutout: '70%', maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 15, font: { weight: 'bold' } } }, datalabels: { color: '#fff', font: { weight: '900' } } } } });
+    charts.comp = new Chart(document.getElementById('chartCumplimiento'), { type: 'bar', data: { labels: rData.slice(0,15).map(i=>i[0]), datasets: [{ data: rData.slice(0,15).map(i=> Math.round(i[1].ok/(i[1].t||1)*100)), backgroundColor: rData.slice(0,15).map(i => getSemaforoColor(Math.round(i[1].ok/(i[1].t||1)*100))), borderRadius: 12 }] }, options: { indexAxis: 'y', maintainAspectRatio: false, layout: { padding: { right: 50 } }, plugins: { legend: false, datalabels: { anchor: 'end', align: 'right', formatter: v => v+'%', color: (ctx) => getSemaforoColor(ctx.dataset.data[ctx.dataIndex]) } }, scales: { x: { display: false }, y: { grid: { display: false }, border: { display: false } } } } });
+    const tL = Object.keys(trend);
+    charts.line = new Chart(document.getElementById('chartLineTrend'), { type: 'line', data: { labels: tL, datasets: [{ data: tL.map(l => (trend[l].s/trend[l].c)/60), borderColor: '#4285f4', backgroundColor: 'rgba(66,133,244,0.05)', fill: true, tension: 0.4, borderWidth: 4, pointRadius: 6 }] }, options: { maintainAspectRatio: false, plugins: { legend: false, datalabels: { align: 'top', formatter: v => Math.round(v)+'M' } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#f1f3f4' }, border: { display: false } } } } });
+}
+</script>
+</body>
+</html>
